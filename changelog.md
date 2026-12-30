@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.0
+- Los botones Easy a Chaos mezclan niveles de RobTop y niveles online
+- Chaos usa solo demons (easy, medium y hard); Extreme usa insanes
+- La lista de niveles se puede ampliar sin actualizar el mod
+
 ## v2.1.0
 - Arreglado: las listas (online, categorias, mis retos, historial e insignias) se veian fuera del cuadro
 - Retos con niveles online y campo para poner cualquier ID en Crear

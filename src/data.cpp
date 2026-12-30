@@ -182,20 +182,56 @@ namespace rc {
         if (c.kind == "daily") setStat("dailyPlayed", c.day);
     }
 
+    // Niveles online de respaldo (la lista de internet los reemplaza)
+    static std::vector<std::pair<int, char const*>> const BUILTIN[5] = {
+        { { 6508283, "ReTraY" }, { 4454123, "Sonar" }, { 67661363, "Geometry Dash" }, { 3404898, "Iceberg" } },
+        { { 215705, "End Of Line" }, { 18533341, "Infernal Arena" }, { 26248615, "Highscore" }, { 60699482, "Take Three" }, { 102341401, "Cosmic Dolphin" }, { 93386564, "GD10" }, { 98726490, "Fire in the Hole" } },
+        { { 1820303, "Far North" }, { 1823479, "Terminal" }, { 2042728, "" }, { 3828181, "Rainbow Road" }, { 2694781, "" }, { 3663907, "" }, { 107952578, "" } },
+        { { 1988547, "Jailed" }, { 3744926, "Factory Mayhem" }, { 103316681, "AKRILE" }, { 76930517, "" }, { 113541263, "Ghost House" } },
+        { { 13519, "The Nightmare" }, { 55520, "The Lightning Road" }, { 10109, "Demon Park" }, { 89886591, "" }, { 90475473, "Change of Scene" }, { 566659, "Demon Mixed" }, { 450920, "Clubstep v2" }, { 341613, "Xstep v2" }, { 34085027, "B" }, { 20511156, "Takeoff" }, { 21337579, "" }, { 4284013, "Nine Circles" }, { 7075386, "Jawbreaker" }, { 8660411, "Death Moon" }, { 4192768, "" }, { 513137, "pg clubstep" }, { 5310094, "Fairydust" } },
+    };
+
+    static matjson::Value onlineData();
+
+    static std::vector<std::pair<int, std::string>> onlinePool(int diff) {
+        static char const* keys[5] = { "easy", "normal", "hard", "extreme", "chaos" };
+        std::vector<std::pair<int, std::string>> out;
+        auto data = onlineData();
+        auto items = data["pool"][keys[diff]].asArray();
+        if (items.isOk()) {
+            for (auto const& item : items.unwrap()) {
+                int id = getInt(item, "id", 0);
+                if (id >= 128) out.emplace_back(id, item["name"].asString().unwrapOr(""));
+            }
+        }
+        if (out.empty()) for (auto const& [id, name] : BUILTIN[diff]) out.emplace_back(id, name);
+        return out;
+    }
+
     // rng determinista: mismo resultado en Windows y Android
     static Challenge roll(int diff, std::mt19937& rng) {
         auto range = [&](int lo, int hi) { return lo + static_cast<int>(rng() % (hi - lo + 1)); };
         // Niveles oficiales agrupados por su dificultad real (maximo: demon)
         static std::vector<int> const pools[5] = {
-            { 1, 2, 3 },
-            { 3, 4, 5, 6 },
-            { 6, 7, 8, 9, 17, 19 },
+            { 1, 2 },
+            { 3, 4 },
+            { 5, 6, 7, 8, 9, 17, 19 },
             { 10, 11, 12, 13, 15, 16, 21, 22 },
             { 14, 18, 20 }
         };
         Challenge c;
         c.diff = diff;
-        c.level = pools[diff][rng() % pools[diff].size()];
+        // Mitad niveles de RobTop, mitad niveles online
+        if (rng() % 2 == 0) {
+            c.level = pools[diff][rng() % pools[diff].size()];
+        }
+        else {
+            auto levels = onlinePool(diff);
+            auto const& pick = levels[rng() % levels.size()];
+            c.level = 0;
+            c.online = pick.first;
+            c.levelTitle = pick.second;
+        }
         switch (diff) {
             case 0: c.target = range(10, 16) * 5; break;
             case 1: c.target = range(14, 18) * 5; c.attempts = range(4, 6) * 10; break;
@@ -217,10 +253,10 @@ namespace rc {
         for (int i = 0; i < 40; i++) {
             c = roll(std::clamp(diff, 0, 4), rng);
             // No repetir los niveles de los ultimos retos
-            auto key = fmt::format("{}-{}", c.diff, c.level);
+            auto key = fmt::format("{}", recordKey(c));
             if (std::find(recent.begin(), recent.end(), key) == recent.end()) break;
         }
-        pushList("recent", fmt::format("{}-{}", c.diff, c.level), 2);
+        pushList("recent", fmt::format("{}", recordKey(c)), 6);
         return c;
     }
 
@@ -287,7 +323,7 @@ namespace rc {
     char const* categoryInfo(int id) {
         static char const* info[CATEGORIES] = {
             "Un solo intento", "Completa el nivel contra el reloj", "Si pausas, pierdes",
-            "Completa un nivel con intentos justos", "Solo los niveles mas duros"
+            "Completa un nivel con intentos justos", "Solo demons"
         };
         return info[std::clamp(id, 0, CATEGORIES - 1)];
     }
@@ -301,7 +337,7 @@ namespace rc {
             case 1: c = roll(2, rng); c.target = 100; c.attempts = 0; c.seconds = range(6, 10) * 60; break;
             case 2: c = roll(2, rng); c.noPause = true; break;
             case 3: c = roll(2, rng); c.target = 100; c.attempts = range(3, 5) * 10; break;
-            default: c = roll(4, rng); c.diff = 3; c.target = range(12, 16) * 5; c.attempts = range(6, 8) * 10; c.seconds = 0; c.noPause = false;
+            default: c = roll(4, rng); c.target = range(12, 16) * 5; c.attempts = range(6, 8) * 10; c.seconds = 0; c.noPause = false;
         }
         return c;
     }

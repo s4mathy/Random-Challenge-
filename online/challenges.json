@@ -46,7 +46,7 @@
         },
         {
             "name": "Primera pesadilla",
-            "diff": 3,
+            "diff": 4,
             "target": 100,
             "id": 13519,
             "levelName": "The Nightmare",
@@ -54,19 +54,11 @@
         },
         {
             "name": "Camino de rayos",
-            "diff": 3,
+            "diff": 4,
             "target": 100,
             "id": 55520,
             "levelName": "The Lightning Road",
             "attempts": 60
-        },
-        {
-            "name": "Problema serio",
-            "diff": 3,
-            "target": 100,
-            "id": 7116121,
-            "levelName": "Problematic",
-            "attempts": 80
         },
         {
             "name": "Chaos: B",
@@ -122,5 +114,177 @@
             "attempts": 150,
             "nopause": true
         }
-    ]
+    ],
+    "pool": {
+        "easy": [
+            {
+                "id": 6508283,
+                "name": "ReTraY"
+            },
+            {
+                "id": 4454123,
+                "name": "Sonar"
+            },
+            {
+                "id": 67661363,
+                "name": "Geometry Dash"
+            },
+            {
+                "id": 3404898,
+                "name": "Iceberg"
+            }
+        ],
+        "normal": [
+            {
+                "id": 215705,
+                "name": "End Of Line"
+            },
+            {
+                "id": 18533341,
+                "name": "Infernal Arena"
+            },
+            {
+                "id": 26248615,
+                "name": "Highscore"
+            },
+            {
+                "id": 60699482,
+                "name": "Take Three"
+            },
+            {
+                "id": 102341401,
+                "name": "Cosmic Dolphin"
+            },
+            {
+                "id": 93386564,
+                "name": "GD10"
+            },
+            {
+                "id": 98726490,
+                "name": "Fire in the Hole"
+            }
+        ],
+        "hard": [
+            {
+                "id": 1820303,
+                "name": "Far North"
+            },
+            {
+                "id": 1823479,
+                "name": "Terminal"
+            },
+            {
+                "id": 2042728,
+                "name": ""
+            },
+            {
+                "id": 3828181,
+                "name": "Rainbow Road"
+            },
+            {
+                "id": 2694781,
+                "name": ""
+            },
+            {
+                "id": 3663907,
+                "name": ""
+            },
+            {
+                "id": 107952578,
+                "name": ""
+            }
+        ],
+        "extreme": [
+            {
+                "id": 1988547,
+                "name": "Jailed"
+            },
+            {
+                "id": 3744926,
+                "name": "Factory Mayhem"
+            },
+            {
+                "id": 103316681,
+                "name": "AKRILE"
+            },
+            {
+                "id": 76930517,
+                "name": ""
+            },
+            {
+                "id": 113541263,
+                "name": "Ghost House"
+            }
+        ],
+        "chaos": [
+            {
+                "id": 13519,
+                "name": "The Nightmare"
+            },
+            {
+                "id": 55520,
+                "name": "The Lightning Road"
+            },
+            {
+                "id": 10109,
+                "name": "Demon Park"
+            },
+            {
+                "id": 89886591,
+                "name": ""
+            },
+            {
+                "id": 90475473,
+                "name": "Change of Scene"
+            },
+            {
+                "id": 566659,
+                "name": "Demon Mixed"
+            },
+            {
+                "id": 450920,
+                "name": "Clubstep v2"
+            },
+            {
+                "id": 341613,
+                "name": "Xstep v2"
+            },
+            {
+                "id": 34085027,
+                "name": "B"
+            },
+            {
+                "id": 20511156,
+                "name": "Takeoff"
+            },
+            {
+                "id": 21337579,
+                "name": ""
+            },
+            {
+                "id": 4284013,
+                "name": "Nine Circles"
+            },
+            {
+                "id": 7075386,
+                "name": "Jawbreaker"
+            },
+            {
+                "id": 8660411,
+                "name": "Death Moon"
+            },
+            {
+                "id": 4192768,
+                "name": ""
+            },
+            {
+                "id": 513137,
+                "name": "pg clubstep"
+            },
+            {
+                "id": 5310094,
+                "name": "Fairydust"
+            }
+        ]
+    }
 }

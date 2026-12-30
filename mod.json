@@ -3,7 +3,7 @@
     "gd": { "win": "2.2091", "android": "2.2091" },
     "id": "s4mathy.random-challenge",
     "name": "Random Challenge",
-    "version": "v2.1.0",
+    "version": "v2.2.0",
     "developer": "s4mathy",
     "description": "Desafios aleatorios y diarios. One game. Endless challenges.",
     "resources": { "sprites": ["resources/*.png"] }
