@@ -2,6 +2,7 @@
 #include <Geode/Geode.hpp>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace rc {
     struct Challenge {
@@ -15,9 +16,28 @@ namespace rc {
         int usedAttempts = 0;
         double usedSeconds = 0;
         int day = 0;         // solo para el diario
+        std::string name;    // nombre opcional (online y guardados)
     };
 
     constexpr int LEVELS = 22;
+    constexpr int CATEGORIES = 5;
+
+    struct Entry {           // fila del historial
+        std::string title, subtitle;
+        std::string code;    // para repetir el reto (vacio en entradas antiguas)
+    };
+    struct Badge {
+        char const* name;
+        char const* detail;
+        bool unlocked;
+    };
+    struct Stats {
+        int points, won, lost, streak, bestStreak, attempts, seconds;
+        int wonByDiff[5];
+        char const* title;
+        int nextAt;          // puntos para el siguiente titulo (0 = maximo)
+        int prevAt;
+    };
     char const* levelName(int id);
     char const* diffName(int diff);
     int today();
@@ -30,13 +50,25 @@ namespace rc {
 
     Challenge generate(int diff);
     std::optional<Challenge> daily();     // nullopt si ya se jugo hoy
-    std::optional<Challenge> online();    // reto de la lista en internet
-    void fetchOnline();
+    std::vector<Challenge> onlineList();
+    void fetchOnline(geode::Function<void(bool)> done = nullptr);
+
+    char const* categoryName(int id);
+    char const* categoryInfo(int id);
+    Challenge category(int id);
+
+    std::vector<Challenge> saved();
+    void addSaved(Challenge const& c);
+    void removeSaved(size_t index);
+
+    int best(int level);
+    void recordBest(int level, int percent);
 
     std::string toCode(Challenge const& c);
     std::optional<Challenge> fromCode(std::string const& code);
 
-    std::string describe(Challenge const& c);
-    std::string statsText();
-    std::string historyText();
+    std::string rules(Challenge const& c);
+    Stats stats();
+    std::vector<Badge> badges();
+    std::vector<Entry> history();
 }

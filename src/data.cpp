@@ -10,7 +10,7 @@ using namespace geode::prelude;
 
 namespace rc {
     static constexpr auto ONLINE_URL =
-        "https://raw.githubusercontent.com/s4mathy/random-challenge-/main/online/challenges.json";
+        "https://raw.githubusercontent.com/s4mathy/Random-Challenge-/main/online/challenges.json";
 
     char const* levelName(int id) {
         static char const* names[LEVELS] = {
@@ -68,6 +68,8 @@ namespace rc {
         c.usedAttempts = getInt(v, "usedAttempts", 0);
         c.usedSeconds = v["usedSeconds"].asDouble().unwrapOr(0);
         c.day = getInt(v, "day", 0);
+        c.name = v["name"].asString().unwrapOr("");
+        if (c.name.size() > 28) c.name.resize(28);
         return c;
     }
 
@@ -83,6 +85,7 @@ namespace rc {
         v["usedAttempts"] = c.usedAttempts;
         v["usedSeconds"] = c.usedSeconds;
         v["day"] = c.day;
+        v["name"] = c.name;
         return v;
     }
 
@@ -129,6 +132,10 @@ namespace rc {
         if (won) {
             setStat("won", stat("won") + 1);
             setStat("points", stat("points") + points);
+            auto diffKey = fmt::format("won{}", c.diff);
+            setStat(diffKey.c_str(), stat(diffKey.c_str()) + 1);
+            if (c.usedAttempts == 1) setStat("firstTry", 1);
+            if (c.noPause) setStat("noPauseWon", 1);
             if (c.diff == 4 && points > 0) setStat("chaosWon", stat("chaosWon") + 1);
         }
         else {
@@ -140,10 +147,11 @@ namespace rc {
             setStat("lastDaily", c.day);
             setStat("bestStreak", std::max(streak, stat("bestStreak")));
         }
-        pushList("history", fmt::format(
-            "{} {} {} {}% {}",
-            dateText(), won ? "<cg>OK</c>" : "<cr>X</c>",
-            levelName(c.level), c.target, diffName(c.diff)
+        setStat("totalAttempts", stat("totalAttempts") + c.usedAttempts);
+        setStat("totalSeconds", stat("totalSeconds") + static_cast<int>(c.usedSeconds));
+        pushList("log", fmt::format(
+            "{}|{}|{} {}%|{} - {}",
+            won ? "OK" : "X", toCode(c), levelName(c.level), c.target, dateText(), diffName(c.diff)
         ), 30);
         clearActive();
     }
@@ -204,12 +212,18 @@ namespace rc {
         return Mod::get()->getSavedValue<matjson::Value>("online", matjson::Value());
     }
 
-    void fetchOnline() {
+    void fetchOnline(geode::Function<void(bool)> done) {
         static async::TaskHolder<web::WebResponse> holder;
-        holder.spawn(web::WebRequest().get(ONLINE_URL), [](web::WebResponse res) {
-            if (!res.ok()) return;
-            auto json = res.json();
-            if (json.isOk()) Mod::get()->setSavedValue("online", json.unwrap());
+        holder.spawn(web::WebRequest().get(ONLINE_URL), [done = std::move(done)](web::WebResponse res) mutable {
+            bool ok = false;
+            if (res.ok()) {
+                auto json = res.json();
+                if (json.isOk()) {
+                    Mod::get()->setSavedValue("online", json.unwrap());
+                    ok = true;
+                }
+            }
+            if (done) done(ok);
         });
     }
 
@@ -233,19 +247,86 @@ namespace rc {
         return c;
     }
 
-    std::optional<Challenge> online() {
+    std::vector<Challenge> onlineList() {
+        std::vector<Challenge> out;
         auto data = onlineData();
         auto items = data["challenges"].asArray();
-        if (items.isErr() || items.unwrap().empty()) return std::nullopt;
-        auto const& all = items.unwrap();
-        int index = stat("onlineIndex");
-        setStat("onlineIndex", index + 1);
-        auto c = fromJson(all[static_cast<size_t>(index) % all.size()]);
-        if (!valid(c)) return std::nullopt;
-        c.kind = "online";
-        c.usedAttempts = 0;
-        c.usedSeconds = 0;
+        if (items.isErr()) return out;
+        for (auto const& item : items.unwrap()) {
+            auto c = fromJson(item);
+            if (!valid(c)) continue;
+            c.kind = "online";
+            c.usedAttempts = 0;
+            c.usedSeconds = 0;
+            out.push_back(c);
+        }
+        return out;
+    }
+
+    char const* categoryName(int id) {
+        static char const* names[CATEGORIES] = { "Sin fallos", "Contrarreloj", "Sin pausa", "Maraton", "Coloso" };
+        return names[std::clamp(id, 0, CATEGORIES - 1)];
+    }
+
+    char const* categoryInfo(int id) {
+        static char const* info[CATEGORIES] = {
+            "Un solo intento", "Completa el nivel contra el reloj", "Si pausas, pierdes",
+            "Completa un nivel con intentos justos", "Solo los niveles mas duros"
+        };
+        return info[std::clamp(id, 0, CATEGORIES - 1)];
+    }
+
+    Challenge category(int id) {
+        static std::mt19937 rng(std::random_device{}());
+        auto range = [&](int lo, int hi) { return lo + static_cast<int>(rng() % (hi - lo + 1)); };
+        Challenge c;
+        switch (id) {
+            case 0: c = roll(2, rng); c.target = range(5, 12) * 5; c.attempts = 1; c.seconds = 0; break;
+            case 1: c = roll(1, rng); c.target = 100; c.attempts = 0; c.seconds = range(4, 8) * 60; break;
+            case 2: c = roll(2, rng); c.noPause = true; break;
+            case 3: c = roll(1, rng); c.target = 100; c.attempts = range(4, 8) * 10; c.seconds = 0; break;
+            default: c = roll(3, rng); c.level = std::vector<int>{ 14, 18, 20 }[rng() % 3]; c.target = range(5, 12) * 5;
+        }
         return c;
+    }
+
+    std::vector<Challenge> saved() {
+        std::vector<Challenge> out;
+        auto v = Mod::get()->getSavedValue<std::vector<matjson::Value>>("saved", {});
+        for (auto const& item : v) {
+            auto c = fromJson(item);
+            if (valid(c)) out.push_back(c);
+        }
+        return out;
+    }
+
+    static void storeSaved(std::vector<Challenge> const& items) {
+        std::vector<matjson::Value> v;
+        for (auto const& c : items) v.push_back(toJson(c));
+        Mod::get()->setSavedValue("saved", v);
+    }
+
+    void addSaved(Challenge const& c) {
+        auto items = saved();
+        items.insert(items.begin(), c);
+        if (items.size() > 15) items.resize(15);
+        storeSaved(items);
+    }
+
+    void removeSaved(size_t index) {
+        auto items = saved();
+        if (index < items.size()) items.erase(items.begin() + index);
+        storeSaved(items);
+    }
+
+    int best(int level) {
+        auto key = fmt::format("best{}", level);
+        return stat(key.c_str());
+    }
+
+    void recordBest(int level, int percent) {
+        auto key = fmt::format("best{}", level);
+        if (percent > stat(key.c_str())) setStat(key.c_str(), percent);
     }
 
     std::string toCode(Challenge const& c) {
@@ -274,41 +355,69 @@ namespace rc {
         return c;
     }
 
-    std::string describe(Challenge const& c) {
-        std::string text = fmt::format("{}\n{} - llega al {}%", levelName(c.level), diffName(c.diff), c.target);
-        std::string rules;
-        if (c.attempts > 0) rules += fmt::format("Intentos {}/{}  ", c.usedAttempts, c.attempts);
-        if (c.seconds > 0) rules += fmt::format("Tiempo {}/{}s  ", static_cast<int>(c.usedSeconds), c.seconds);
-        if (c.noPause) rules += "Sin pausa";
-        if (rules.empty()) rules = "Sin restricciones";
-        return text + "\n" + rules;
+    std::string rules(Challenge const& c) {
+        std::string out;
+        if (c.attempts > 0) out += fmt::format("Intentos {}/{}   ", c.usedAttempts, c.attempts);
+        if (c.seconds > 0) out += fmt::format("Tiempo {}/{}s   ", static_cast<int>(c.usedSeconds), c.seconds);
+        if (c.noPause) out += "Sin pausa";
+        return out.empty() ? "Sin restricciones" : out;
     }
 
-    std::string statsText() {
-        int points = stat("points"), won = stat("won"), lost = stat("lost");
-        char const* title = points >= 1500 ? "Leyenda" : points >= 700 ? "Maestro" :
-            points >= 300 ? "Experto" : points >= 100 ? "Retador" : "Novato";
-        std::string badges;
-        if (won >= 1) badges += "Primera victoria\n";
-        if (won >= 10) badges += "10 retos\n";
-        if (won >= 50) badges += "50 retos\n";
-        if (stat("bestStreak") >= 7) badges += "Semana perfecta\n";
-        if (stat("chaosWon") >= 1) badges += "Domador del Chaos\n";
-        if (badges.empty()) badges = "Ninguna todavia\n";
-        int streak = today() - stat("lastDaily") <= 1 ? stat("streak") : 0;
-        return fmt::format(
-            "Titulo: <cy>{}</c>\nPuntos: {}\nGanados: <cg>{}</c>  Perdidos: <cr>{}</c>\n"
-            "Racha diaria: {} (record {})\n\n<cl>Insignias</c>\n{}",
-            title, points, won, lost, streak, stat("bestStreak"), badges
-        );
+    static int currentStreak() {
+        return today() - stat("lastDaily") <= 1 ? stat("streak") : 0;
     }
 
-    std::string historyText() {
-        auto items = list("history");
-        if (items.empty()) return "Aun no has terminado ningun reto.";
-        std::string text;
-        for (size_t i = 0; i < items.size() && i < 8; i++) text += items[i] + "\n";
-        return text;
+    Stats stats() {
+        Stats s{};
+        s.points = stat("points");
+        s.won = stat("won");
+        s.lost = stat("lost");
+        s.streak = currentStreak();
+        s.bestStreak = stat("bestStreak");
+        s.attempts = stat("totalAttempts");
+        s.seconds = stat("totalSeconds");
+        for (int i = 0; i < 5; i++) s.wonByDiff[i] = stat(fmt::format("won{}", i).c_str());
+        static int const steps[5] = { 0, 100, 300, 700, 1500 };
+        static char const* titles[5] = { "Novato", "Retador", "Experto", "Maestro", "Leyenda" };
+        int rank = 0;
+        while (rank < 4 && s.points >= steps[rank + 1]) rank++;
+        s.title = titles[rank];
+        s.prevAt = steps[rank];
+        s.nextAt = rank < 4 ? steps[rank + 1] : 0;
+        return s;
+    }
+
+    std::vector<Badge> badges() {
+        auto s = stats();
+        bool all = true;
+        for (int i = 0; i < 5; i++) all = all && s.wonByDiff[i] > 0;
+        return {
+            { "Primera victoria", "Gana 1 reto", s.won >= 1 },
+            { "Imparable", "Gana 10 retos", s.won >= 10 },
+            { "Veterano", "Gana 50 retos", s.won >= 50 },
+            { "Constante", "Racha diaria de 3", s.bestStreak >= 3 },
+            { "Semana perfecta", "Racha diaria de 7", s.bestStreak >= 7 },
+            { "A la primera", "Gana en un solo intento", stat("firstTry") > 0 },
+            { "Sin respirar", "Gana un reto sin pausa", stat("noPauseWon") > 0 },
+            { "Domador del Chaos", "Gana un reto Chaos", stat("chaosWon") > 0 },
+            { "Completista", "Gana en las 5 dificultades", all },
+            { "Leyenda", "Llega a 1500 puntos", s.points >= 1500 }
+        };
+    }
+
+    std::vector<Entry> history() {
+        std::vector<Entry> out;
+        for (auto const& line : list("log")) {
+            auto p = utils::string::split(line, "|");
+            if (p.size() != 4) continue;
+            out.push_back({ fmt::format("{} {}", p[0] == "OK" ? "[GANADO]" : "[PERDIDO]", p[2]), p[3], p[1] });
+        }
+        // Entradas guardadas por la version 1.0.0 (sin codigo)
+        for (auto line : list("history")) {
+            for (auto tag : { "<cg>", "<cr>", "</c>" }) utils::string::replaceIP(line, tag, "");
+            out.push_back({ line, "Version 1.0.0", "" });
+        }
+        return out;
     }
 }
 

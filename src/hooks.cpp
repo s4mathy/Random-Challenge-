@@ -1,5 +1,6 @@
 #include "data.hpp"
 #include "ui.hpp"
+#include "update.hpp"
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
@@ -9,15 +10,23 @@ class $modify(RCMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
 
-        auto sprite = ButtonSprite::create("RC", "goldFont.fnt", "GJ_button_03.png", 1.f);
-        auto item = CCMenuItemExt::createSpriteExtra(
-            sprite, [](CCMenuItemSpriteExtra*) { rc::openMenu(); }
-        );
-        auto menu = CCMenu::create();
-        menu->setID("random-challenge-menu"_spr);
-        menu->addChild(item);
-        menu->setPosition({ 30.f, CCDirector::get()->getWinSize().height / 2 });
-        this->addChild(menu, 10);
+        rc::checkUpdate(false);
+
+        auto sprite = CCSprite::create("rc-button.png"_spr);
+        if (!sprite) return true;
+
+        // Junto a ajustes, logros y Geode
+        if (auto bottom = this->getChildByID("bottom-menu")) {
+            float size = 50.f;
+            if (auto other = bottom->getChildByID("settings-button")) size = other->getContentSize().width;
+            sprite->setScale(size / sprite->getContentSize().width);
+            auto item = CCMenuItemExt::createSpriteExtra(
+                sprite, [](CCMenuItemSpriteExtra*) { rc::openMenu(); }
+            );
+            item->setID("random-challenge-button"_spr);
+            bottom->addChild(item);
+            bottom->updateLayout();
+        }
         return true;
     }
 };
@@ -76,6 +85,7 @@ class $modify(RCPlayLayer, PlayLayer) {
         if (!m_player1 || m_player1->m_isDead) return;
 
         auto& c = *fields->challenge;
+        rc::recordBest(c.level, this->getCurrentPercentInt());
         c.usedSeconds += dt;
         if (c.seconds > 0 && c.usedSeconds > c.seconds) {
             this->endChallenge(false, "Reto fallado: sin tiempo");
@@ -89,6 +99,7 @@ class $modify(RCPlayLayer, PlayLayer) {
     void levelComplete() {
         bool normal = !m_isPracticeMode && !m_isTestMode;
         PlayLayer::levelComplete();
+        if (normal && m_fields->challenge) rc::recordBest(m_fields->challenge->level, 100);
         if (normal) this->endChallenge(true, "Reto completado!");
     }
 

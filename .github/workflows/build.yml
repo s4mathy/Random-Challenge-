@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["src/**", "mod.json", "CMakeLists.txt", ".github/workflows/**"]
+    paths: ["src/**", "resources/**", "changelog.md", "mod.json", "CMakeLists.txt", ".github/workflows/**"]
 
 permissions:
   contents: write
@@ -32,6 +32,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: geode-sdk/build-geode-mod/combine@main
         id: combine
       - name: Crear release
@@ -39,7 +40,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           file=$(find "${{ steps.combine.outputs.build-output }}" -name '*.geode' | head -1)
-          gh release create "build-${{ github.run_number }}" "$file" \
-            --repo "${{ github.repository }}" \
-            --title "Random Challenge (build ${{ github.run_number }})" \
-            --notes "Para Geometry Dash 2.2091 en Windows y Android con Geode 6.2.0 o superior."
+          version=$(jq -r .version mod.json)
+          # Notas: la seccion de esta version en changelog.md
+          awk -v v="## $version" '$0==v{f=1;next} /^## /{f=0} f' changelog.md > notas.md
+          if gh release view "$version" >/dev/null 2>&1; then
+            gh release upload "$version" "$file" --clobber
+          else
+            gh release create "$version" "$file" --target "$GITHUB_SHA" \
+              --title "Random Challenge $version" --notes-file notas.md
+          fi
