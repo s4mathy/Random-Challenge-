@@ -65,6 +65,19 @@ namespace rc {
     void addSaved(Challenge const& c);
     void removeSaved(size_t index);
 
+    // Modo Infinito
+    struct Run {
+        int diff = 0;
+        int score = 0;       // retos superados seguidos
+        Challenge current;
+    };
+    std::optional<Run> run();
+    void startRun(int diff);
+    void resumeRun();
+    void endRun();
+    int infiniteBest(int diff);
+    std::vector<std::string> bestRuns(int diff);   // de mejor a peor
+
     int best(int level);
     void recordBest(int level, int percent);
 

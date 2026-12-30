@@ -50,6 +50,11 @@ class $modify(RCPlayLayer, PlayLayer) {
         if (same && !m_isTestMode && !level->isPlatformer()) {
             // Recordar el nombre del nivel online
             if (c->online) c->levelTitle = std::string(level->m_levelName);
+            if (c->attempts > 0 && c->usedAttempts >= c->attempts) {
+                m_fields->challenge = c;
+                this->endChallenge(false, "Reto fallado: sin intentos");
+                return true;
+            }
             c->usedAttempts++;
             rc::saveActive(*c);
             rc::markPlayed(*c);
@@ -65,10 +70,19 @@ class $modify(RCPlayLayer, PlayLayer) {
     void endChallenge(bool won, char const* message) {
         auto fields = m_fields.self();
         if (!fields->challenge) return;
+        bool infinite = fields->challenge->kind == "infinite";
+        int before = 0;
+        if (auto r = rc::run()) before = r->score;
         rc::finish(*fields->challenge, won);
         fields->challenge.reset();
+        std::string text = message;
+        if (infinite) {
+            text = won
+                ? fmt::format("Superado! Llevas {}. Sal y abre RC para el siguiente", before + 1)
+                : fmt::format("Fin de la partida: {} retos", before);
+        }
         Notification::create(
-            message, won ? NotificationIcon::Success : NotificationIcon::Error, 3.f
+            text, won ? NotificationIcon::Success : NotificationIcon::Error, 3.f
         )->show();
     }
 
@@ -120,7 +134,11 @@ class $modify(RCPlayLayer, PlayLayer) {
     }
 
     void onQuit() {
-        if (m_fields->challenge) rc::saveActive(*m_fields->challenge);
+        if (m_fields->challenge) {
+            // En Infinito, salir del nivel cuenta como perder
+            if (m_fields->challenge->kind == "infinite") this->endChallenge(false, "");
+            else rc::saveActive(*m_fields->challenge);
+        }
         PlayLayer::onQuit();
     }
 };

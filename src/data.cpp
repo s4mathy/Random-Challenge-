@@ -137,6 +137,8 @@ namespace rc {
         Mod::get()->setSavedValue("active", matjson::Value());
     }
 
+    static void advanceRun(bool won);
+
     void finish(Challenge c, bool won) {
         int points = 0;
         // Los retos personalizados y por codigo no dan puntos (evita farmear)
@@ -169,6 +171,7 @@ namespace rc {
             won ? "OK" : "X", toCode(c), title(c), c.target, dateText(), diffName(c.diff)
         ), 30);
         clearActive();
+        if (c.kind == "infinite") advanceRun(won);
     }
 
     void setActive(Challenge c) {
@@ -371,6 +374,106 @@ namespace rc {
         storeSaved(items);
     }
 
+    std::optional<Run> run() {
+        auto v = Mod::get()->getSavedValue<matjson::Value>("run", matjson::Value());
+        if (!v.isObject()) return std::nullopt;
+        Run r;
+        r.diff = std::clamp(getInt(v, "diff", 0), 0, 4);
+        r.score = std::max(0, getInt(v, "score", 0));
+        r.current = fromJson(v["current"]);
+        if (!valid(r.current)) return std::nullopt;
+        return r;
+    }
+
+    static void saveRun(Run const& r) {
+        matjson::Value v;
+        v["diff"] = r.diff;
+        v["score"] = r.score;
+        v["current"] = toJson(r.current);
+        Mod::get()->setSavedValue("run", v);
+    }
+
+    // Un reto de la partida: siempre un solo intento
+    static Challenge infiniteChallenge(int diff) {
+        static std::mt19937 rng(std::random_device{}());
+        static int const low[5] = { 30, 30, 30, 25, 20 };
+        static int const high[5] = { 60, 60, 60, 50, 40 };
+        Challenge c = generate(diff);
+        c.kind = "infinite";
+        c.attempts = 1;
+        c.seconds = 0;
+        c.noPause = false;
+        c.target = low[diff] + 5 * static_cast<int>(rng() % ((high[diff] - low[diff]) / 5 + 1));
+        return c;
+    }
+
+    int infiniteBest(int diff) {
+        return stat(fmt::format("infBest{}", diff).c_str());
+    }
+
+    // Cada entrada: "puntuacion|fecha"
+    static std::vector<std::pair<int, std::string>> runTable(int diff) {
+        std::vector<std::pair<int, std::string>> out;
+        for (auto const& line : list(fmt::format("infRuns{}", diff).c_str())) {
+            auto p = utils::string::split(line, "|");
+            if (p.size() != 2) continue;
+            out.emplace_back(utils::numFromString<int>(p[0]).unwrapOr(0), p[1]);
+        }
+        return out;
+    }
+
+    std::vector<std::string> bestRuns(int diff) {
+        std::vector<std::string> out;
+        for (auto const& [score, date] : runTable(diff)) {
+            out.push_back(fmt::format("{}. {} retos - {}", out.size() + 1, score, date));
+        }
+        return out;
+    }
+
+    void endRun() {
+        auto r = run();
+        if (!r) return;
+        if (r->score > 0) {
+            auto table = runTable(r->diff);
+            table.emplace_back(r->score, dateText());
+            std::stable_sort(table.begin(), table.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
+            if (table.size() > 5) table.resize(5);
+            std::vector<std::string> lines;
+            for (auto const& [score, date] : table) lines.push_back(fmt::format("{}|{}", score, date));
+            Mod::get()->setSavedValue(fmt::format("infRuns{}", r->diff), lines);
+        }
+        Mod::get()->setSavedValue("run", matjson::Value());
+    }
+
+    static void advanceRun(bool won) {
+        auto r = run();
+        if (!r) return;
+        if (!won) return endRun();
+        r->score++;
+        auto key = fmt::format("infBest{}", r->diff);
+        if (r->score > stat(key.c_str())) setStat(key.c_str(), r->score);
+        r->current = infiniteChallenge(r->diff);
+        saveRun(*r);
+        saveActive(r->current);
+    }
+
+    void startRun(int diff) {
+        endRun();
+        Run r;
+        r.diff = std::clamp(diff, 0, 4);
+        r.current = infiniteChallenge(r.diff);
+        setActive(r.current);
+        saveRun(r);
+    }
+
+    void resumeRun() {
+        auto r = run();
+        if (!r) return;
+        auto now = active();
+        if (now && now->kind == "infinite") return;
+        setActive(r->current);
+    }
+
     int best(int level) {
         auto key = fmt::format("best{}", level);
         return stat(key.c_str());
@@ -446,6 +549,11 @@ namespace rc {
         auto s = stats();
         bool all = true;
         for (int i = 0; i < 5; i++) all = all && s.wonByDiff[i] > 0;
+        int top = 0, every = 9999;
+        for (int i = 0; i < 5; i++) {
+            top = std::max(top, infiniteBest(i));
+            every = std::min(every, infiniteBest(i));
+        }
         return {
             { "Primera victoria", "Gana 1 reto", s.won >= 1 },
             { "Imparable", "Gana 10 retos", s.won >= 10 },
@@ -456,7 +564,13 @@ namespace rc {
             { "Sin respirar", "Gana un reto sin pausa", stat("noPauseWon") > 0 },
             { "Domador del Chaos", "Gana un reto Chaos", stat("chaosWon") > 0 },
             { "Completista", "Gana en las 5 dificultades", all },
-            { "Leyenda", "Llega a 1500 puntos", s.points >= 1500 }
+            { "Leyenda", "Llega a 1500 puntos", s.points >= 1500 },
+            { "Infinito: arranque", "3 retos seguidos en Infinito", top >= 3 },
+            { "Infinito: en llamas", "5 retos seguidos en Infinito", top >= 5 },
+            { "Infinito: imparable", "10 retos seguidos en Infinito", top >= 10 },
+            { "Infinito: sin limites", "20 retos seguidos en Infinito", top >= 20 },
+            { "Infinito: caos total", "3 seguidos en Infinito Chaos", infiniteBest(4) >= 3 },
+            { "Infinito: todo terreno", "3 seguidos en cada dificultad", every >= 3 }
         };
     }
 

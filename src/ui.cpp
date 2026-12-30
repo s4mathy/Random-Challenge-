@@ -298,6 +298,102 @@ namespace {
         }
     };
 
+    class InfinitePopup : public Popup {
+        CCNode* m_body = nullptr;
+        std::function<void()> m_onChange;
+        int m_diff = 0;
+
+        static void rules() {
+            FLAlertLayer::create(nullptr, "Reglas de Infinito",
+                "- Cada reto tiene <cr>un solo intento</c>.\n"
+                "- Si lo superas, sumas 1 y sale otro reto.\n"
+                "- Si mueres, reinicias o <cr>sales del nivel</c> antes de lograrlo, termina la partida.\n"
+                "- El modo practica no cuenta.\n"
+                "- Al lograr el objetivo, sal y abre RC para ver el siguiente.\n"
+                "- Tu meta: la racha mas larga.",
+                "Entendido", nullptr, 360.f)->show();
+        }
+
+        bool init(std::function<void()> onChange) {
+            if (!Popup::init(360.f, 280.f, "GJ_square05.png")) return false;
+            m_onChange = std::move(onChange);
+            this->setTitle("Modo Infinito");
+            if (auto r = rc::run()) m_diff = r->diff;
+            m_body = CCNode::create();
+            m_body->setContentSize(m_mainLayer->getContentSize());
+            m_mainLayer->addChild(m_body);
+            this->refresh();
+            return true;
+        }
+
+        void refresh() {
+            m_body->removeAllChildren();
+            auto menu = makeMenu(m_body);
+            auto current = rc::run();
+
+            for (int i = 0; i < 5; i++) {
+                button(menu, rc::diffName(i), 44.f + i * 68.f, 232.f, [this, i] {
+                    m_diff = i;
+                    this->refresh();
+                }, i == m_diff ? "GJ_button_02.png" : "GJ_button_04.png", .45f);
+            }
+
+            panel(m_body, 180.f, 188.f, 320.f, 50.f);
+            if (current) {
+                label(m_body, fmt::format("Partida {}: {} superados", rc::diffName(current->diff), current->score),
+                    180.f, 199.f, 300.f, .5f, "goldFont.fnt");
+                label(m_body, fmt::format("Siguiente: {} al {}%", rc::title(current->current), current->current.target),
+                    180.f, 177.f, 300.f, .4f);
+            }
+            else {
+                label(m_body, "Elige la dificultad y empieza", 180.f, 188.f, 300.f, .45f);
+            }
+
+            panel(m_body, 180.f, 105.f, 320.f, 100.f);
+            label(m_body, fmt::format("Mejores partidas en {}", rc::diffName(m_diff)),
+                180.f, 143.f, 300.f, .5f, "goldFont.fnt");
+            auto runs = rc::bestRuns(m_diff);
+            for (size_t i = 0; i < runs.size(); i++) {
+                label(m_body, runs[i], 180.f, 126.f - i * 15.f, 290.f, .35f);
+            }
+            if (runs.empty()) label(m_body, "Todavia no hay partidas", 180.f, 100.f, 290.f, .4f);
+
+            if (current && current->diff == m_diff) {
+                button(menu, "Continuar", 95.f, 32.f, [this] { this->go(false); });
+                button(menu, "Terminar", 200.f, 32.f, [this] {
+                    rc::resumeRun();
+                    if (auto c = rc::active(); c && c->kind == "infinite") rc::finish(*c, false);
+                    m_onChange();
+                    this->refresh();
+                }, "GJ_button_06.png");
+            }
+            else {
+                button(menu, "Empezar", 145.f, 32.f, [this] { this->go(true); });
+            }
+            button(menu, "Reglas", 310.f, 32.f, [] { rules(); }, "GJ_button_05.png", .5f);
+        }
+
+        void go(bool fresh) {
+            if (fresh) rc::startRun(m_diff);
+            else rc::resumeRun();
+            auto done = m_onChange;
+            this->onClose(nullptr);
+            done();
+        }
+
+    public:
+        static void open(std::function<void()> onChange) {
+            auto ret = new InfinitePopup();
+            if (ret->init(std::move(onChange))) {
+                ret->autorelease();
+                ret->show();
+                rules();   // el cartel sale encima
+                return;
+            }
+            delete ret;
+        }
+    };
+
     class MainPopup : public Popup {
         CCNode* m_card = nullptr;
 
@@ -347,6 +443,8 @@ namespace {
 
             // Botones inferiores
             auto refresh = [this] { this->refresh(); };
+            button(menu, "Infinito", 375.f, 268.f, [refresh] { InfinitePopup::open(refresh); },
+                "GJ_button_03.png", .55f);
             auto use = [refresh](rc::Challenge c) {
                 rc::setActive(c);
                 refresh();
@@ -444,7 +542,11 @@ namespace {
                 return;
             }
             auto title = c->name.empty() ? rc::title(*c) : c->name;
-            auto kind = c->kind == "daily" ? "DIARIO - " : "";
+            std::string kind = c->kind == "daily" ? "DIARIO - " : "";
+            if (c->kind == "infinite") {
+                auto r = rc::run();
+                kind = fmt::format("INFINITO (llevas {}) - ", r ? r->score : 0);
+            }
             label(m_card, title, 180.f, 178.f, 300.f, .7f, "goldFont.fnt");
             label(m_card, fmt::format("{}{}  |  {}", kind, rc::diffName(c->diff), rc::title(*c)),
                 180.f, 158.f, 300.f, .4f);
