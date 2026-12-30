@@ -17,6 +17,8 @@ namespace rc {
         double usedSeconds = 0;
         int day = 0;         // solo para el diario
         std::string name;    // nombre opcional (online y guardados)
+        int online = 0;      // ID de un nivel online (0 = nivel oficial)
+        std::string levelTitle; // nombre del nivel online
     };
 
     constexpr int LEVELS = 22;
@@ -40,6 +42,8 @@ namespace rc {
     };
     char const* levelName(int id);
     char const* diffName(int diff);
+    std::string title(Challenge const& c);   // nombre del nivel
+    int recordKey(Challenge const& c);
     int today();
 
     std::optional<Challenge> active();

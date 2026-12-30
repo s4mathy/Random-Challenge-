@@ -23,6 +23,15 @@ namespace rc {
         return id >= 1 && id <= LEVELS ? names[id - 1] : "?";
     }
 
+    std::string title(Challenge const& c) {
+        if (c.online == 0) return levelName(c.level);
+        return c.levelTitle.empty() ? fmt::format("Nivel ID {}", c.online) : c.levelTitle;
+    }
+
+    int recordKey(Challenge const& c) {
+        return c.online ? c.online : c.level;
+    }
+
     char const* diffName(int diff) {
         static char const* names[5] = { "Easy", "Normal", "Hard", "Extreme", "Chaos" };
         return names[std::clamp(diff, 0, 4)];
@@ -51,7 +60,8 @@ namespace rc {
     }
 
     static bool valid(Challenge const& c) {
-        return c.level >= 1 && c.level <= LEVELS && c.target >= 1 && c.target <= 100 &&
+        bool level = c.online ? c.online >= 128 : c.level >= 1 && c.level <= LEVELS;
+        return level && c.target >= 1 && c.target <= 100 &&
             c.attempts >= 0 && c.attempts <= 9999 && c.seconds >= 0 && c.seconds <= 36000 &&
             c.diff >= 0 && c.diff <= 4;
     }
@@ -59,6 +69,9 @@ namespace rc {
     static Challenge fromJson(matjson::Value const& v) {
         Challenge c;
         c.level = getInt(v, "level", 0);
+        c.online = getInt(v, "id", 0);
+        c.levelTitle = v["levelName"].asString().unwrapOr("");
+        if (c.levelTitle.size() > 28) c.levelTitle.resize(28);
         c.target = getInt(v, "target", 100);
         c.attempts = getInt(v, "attempts", 0);
         c.seconds = getInt(v, "time", 0);
@@ -76,6 +89,8 @@ namespace rc {
     static matjson::Value toJson(Challenge const& c) {
         matjson::Value v;
         v["level"] = c.level;
+        v["id"] = c.online;
+        v["levelName"] = c.levelTitle;
         v["target"] = c.target;
         v["attempts"] = c.attempts;
         v["time"] = c.seconds;
@@ -151,7 +166,7 @@ namespace rc {
         setStat("totalSeconds", stat("totalSeconds") + static_cast<int>(c.usedSeconds));
         pushList("log", fmt::format(
             "{}|{}|{} {}%|{} - {}",
-            won ? "OK" : "X", toCode(c), levelName(c.level), c.target, dateText(), diffName(c.diff)
+            won ? "OK" : "X", toCode(c), title(c), c.target, dateText(), diffName(c.diff)
         ), 30);
         clearActive();
     }
@@ -170,25 +185,26 @@ namespace rc {
     // rng determinista: mismo resultado en Windows y Android
     static Challenge roll(int diff, std::mt19937& rng) {
         auto range = [&](int lo, int hi) { return lo + static_cast<int>(rng() % (hi - lo + 1)); };
+        // Niveles oficiales agrupados por su dificultad real (maximo: demon)
         static std::vector<int> const pools[5] = {
-            { 1, 2, 3, 4 },
-            { 4, 5, 6, 7, 8, 9 },
-            { 9, 10, 11, 12, 13, 15, 16, 17 },
-            { 14, 15, 17, 18, 19, 20, 21, 22 },
-            { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 }
+            { 1, 2, 3 },
+            { 3, 4, 5, 6 },
+            { 6, 7, 8, 9, 17, 19 },
+            { 10, 11, 12, 13, 15, 16, 21, 22 },
+            { 14, 18, 20 }
         };
         Challenge c;
         c.diff = diff;
         c.level = pools[diff][rng() % pools[diff].size()];
         switch (diff) {
-            case 0: c.target = range(4, 8) * 5; c.attempts = range(0, 1) * 30; break;
-            case 1: c.target = range(8, 12) * 5; c.attempts = range(3, 6) * 10; break;
-            case 2: c.target = range(10, 16) * 5; c.attempts = range(4, 8) * 10; c.seconds = range(0, 1) * 600; break;
-            case 3: c.target = range(12, 20) * 5; c.attempts = range(5, 10) * 10; c.seconds = range(8, 15) * 60; break;
+            case 0: c.target = range(10, 16) * 5; break;
+            case 1: c.target = range(14, 18) * 5; c.attempts = range(4, 6) * 10; break;
+            case 2: c.target = range(18, 20) * 5; c.attempts = range(4, 6) * 10; break;
+            case 3: c.target = 100; c.attempts = range(5, 8) * 10; c.seconds = range(15, 20) * 60; break;
             default:
-                c.target = range(5, 20) * 5;
-                c.attempts = range(1, 6) * 10;
-                c.seconds = range(5, 12) * 60;
+                c.target = 100;
+                c.attempts = range(10, 15) * 10;
+                c.seconds = range(20, 30) * 60;
                 c.noPause = true;
         }
         return c;
@@ -204,7 +220,7 @@ namespace rc {
             auto key = fmt::format("{}-{}", c.diff, c.level);
             if (std::find(recent.begin(), recent.end(), key) == recent.end()) break;
         }
-        pushList("recent", fmt::format("{}-{}", c.diff, c.level), 3);
+        pushList("recent", fmt::format("{}-{}", c.diff, c.level), 2);
         return c;
     }
 
@@ -281,11 +297,11 @@ namespace rc {
         auto range = [&](int lo, int hi) { return lo + static_cast<int>(rng() % (hi - lo + 1)); };
         Challenge c;
         switch (id) {
-            case 0: c = roll(2, rng); c.target = range(5, 12) * 5; c.attempts = 1; c.seconds = 0; break;
-            case 1: c = roll(1, rng); c.target = 100; c.attempts = 0; c.seconds = range(4, 8) * 60; break;
+            case 0: c = roll(2, rng); c.target = range(8, 14) * 5; c.attempts = 1; break;
+            case 1: c = roll(2, rng); c.target = 100; c.attempts = 0; c.seconds = range(6, 10) * 60; break;
             case 2: c = roll(2, rng); c.noPause = true; break;
-            case 3: c = roll(1, rng); c.target = 100; c.attempts = range(4, 8) * 10; c.seconds = 0; break;
-            default: c = roll(3, rng); c.level = std::vector<int>{ 14, 18, 20 }[rng() % 3]; c.target = range(5, 12) * 5;
+            case 3: c = roll(2, rng); c.target = 100; c.attempts = range(3, 5) * 10; break;
+            default: c = roll(4, rng); c.diff = 3; c.target = range(12, 16) * 5; c.attempts = range(6, 8) * 10; c.seconds = 0; c.noPause = false;
         }
         return c;
     }
@@ -330,18 +346,20 @@ namespace rc {
     }
 
     std::string toCode(Challenge const& c) {
-        return fmt::format("RC-{}-{}-{}-{}-{}-{}",
-            c.level, c.target, c.attempts, c.seconds, c.noPause ? 1 : 0, c.diff);
+        auto code = fmt::format("RC-{}-{}-{}-{}-{}-{}",
+            c.online ? 0 : c.level, c.target, c.attempts, c.seconds, c.noPause ? 1 : 0, c.diff);
+        if (c.online) code += fmt::format("-{}", c.online);
+        return code;
     }
 
     std::optional<Challenge> fromCode(std::string const& code) {
         auto parts = utils::string::split(utils::string::trim(code), "-");
-        if (parts.size() != 7 || parts[0] != "RC") return std::nullopt;
-        int n[6];
-        for (int i = 0; i < 6; i++) {
-            auto num = utils::numFromString<int>(parts[i + 1]);
+        if ((parts.size() != 7 && parts.size() != 8) || parts[0] != "RC") return std::nullopt;
+        int n[7] = {};
+        for (size_t i = 1; i < parts.size(); i++) {
+            auto num = utils::numFromString<int>(parts[i]);
             if (num.isErr()) return std::nullopt;
-            n[i] = num.unwrap();
+            n[i - 1] = num.unwrap();
         }
         Challenge c;
         c.level = n[0];
@@ -350,6 +368,7 @@ namespace rc {
         c.seconds = n[3];
         c.noPause = n[4] != 0;
         c.diff = n[5];
+        c.online = n[6];
         c.kind = "code";
         if (!valid(c)) return std::nullopt;
         return c;

@@ -41,8 +41,15 @@ class $modify(RCPlayLayer, PlayLayer) {
         if (!PlayLayer::init(level, dontCreateObjects)) return false;
 
         auto c = rc::active();
-        if (c && level->m_levelType == GJLevelType::Main &&
-            level->m_levelID.value() == c->level && !m_isTestMode) {
+        bool same = false;
+        if (c) {
+            same = c->online
+                ? level->m_levelType != GJLevelType::Editor && level->m_levelID.value() == c->online
+                : level->m_levelType == GJLevelType::Main && level->m_levelID.value() == c->level;
+        }
+        if (same && !m_isTestMode && !level->isPlatformer()) {
+            // Recordar el nombre del nivel online
+            if (c->online) c->levelTitle = std::string(level->m_levelName);
             c->usedAttempts++;
             rc::saveActive(*c);
             rc::markPlayed(*c);
@@ -85,7 +92,7 @@ class $modify(RCPlayLayer, PlayLayer) {
         if (!m_player1 || m_player1->m_isDead) return;
 
         auto& c = *fields->challenge;
-        rc::recordBest(c.level, this->getCurrentPercentInt());
+        rc::recordBest(rc::recordKey(c), this->getCurrentPercentInt());
         c.usedSeconds += dt;
         if (c.seconds > 0 && c.usedSeconds > c.seconds) {
             this->endChallenge(false, "Reto fallado: sin tiempo");
@@ -99,7 +106,7 @@ class $modify(RCPlayLayer, PlayLayer) {
     void levelComplete() {
         bool normal = !m_isPracticeMode && !m_isTestMode;
         PlayLayer::levelComplete();
-        if (normal && m_fields->challenge) rc::recordBest(m_fields->challenge->level, 100);
+        if (normal && m_fields->challenge) rc::recordBest(rc::recordKey(*m_fields->challenge), 100);
         if (normal) this->endChallenge(true, "Reto completado!");
     }
 

@@ -14,4 +14,4 @@ Edita `online/challenges.json`. El mod lo descarga solo.
 - `challenges`: la lista del boton Online.
 - `daily`: reto fijo para una fecha (`AAAA-MM-DD`). Sin fecha, se genera solo.
 
-Campos: `level` (1-22), `target` (%), `attempts`, `time` (segundos), `nopause`, `diff` (0-4).
+Campos: `level` (1-22) o `id` + `levelName` (nivel online), `target` (%), `attempts`, `time` (segundos), `nopause`, `diff` (0-4).

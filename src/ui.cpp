@@ -2,6 +2,7 @@
 #include "data.hpp"
 #include "update.hpp"
 #include <Geode/ui/ScrollLayer.hpp>
+#include <Geode/ui/TextInput.hpp>
 #include <algorithm>
 #include <functional>
 
@@ -60,6 +61,14 @@ namespace {
     }
 
     void play(rc::Challenge const& c) {
+        if (c.online) {
+            // Busca el nivel por ID: desde ahi se descarga y se juega
+            auto search = GJSearchObject::create(SearchType::Search, fmt::format("{}", c.online));
+            CCDirector::get()->replaceScene(
+                CCTransitionFade::create(.5f, LevelBrowserLayer::scene(search))
+            );
+            return;
+        }
         auto level = GameLevelManager::get()->getMainLevel(c.level, false);
         if (!level) return;
         CCDirector::get()->replaceScene(
@@ -86,7 +95,7 @@ namespace {
             panel(m_mainLayer, 180.f, 132.f, W + 8.f, H + 8.f);
 
             auto scroll = ScrollLayer::create({ W, H });
-            scroll->setPosition({ 20.f, 42.f });
+            scroll->setPosition({ 180.f, 132.f });
             float total = std::max(H, ROW * rows.size());
             scroll->m_contentLayer->setContentSize({ W, total });
 
@@ -153,34 +162,57 @@ namespace {
     class CustomPopup : public Popup {
         rc::Challenge m_c;
         CCLabelBMFont* m_values[5] = {};
+        TextInput* m_id = nullptr;
 
         bool init(std::function<void()> onDone) {
-            if (!Popup::init(300.f, 265.f, "GJ_square05.png")) return false;
+            if (!Popup::init(300.f, 300.f, "GJ_square05.png")) return false;
             this->setTitle("Crear reto");
             m_c.kind = "custom";
             m_c.target = 50;
             auto menu = makeMenu(m_mainLayer);
             char const* names[5] = { "Nivel", "Porcentaje", "Intentos", "Minutos", "Sin pausa" };
             for (int row = 0; row < 5; row++) {
-                float y = 205.f - row * 32.f;
+                float y = 240.f - row * 32.f;
                 panel(m_mainLayer, 150.f, y, 270.f, 28.f);
                 label(m_mainLayer, names[row], 65.f, y, 90.f, .5f, "goldFont.fnt");
                 m_values[row] = label(m_mainLayer, "", 196.f, y, 80.f, .5f);
                 button(menu, "-", 135.f, y, [this, row] { this->change(row, -1); });
                 button(menu, "+", 260.f, y, [this, row] { this->change(row, 1); });
             }
+            m_id = TextInput::create(250.f, "ID de nivel online (opcional)");
+            m_id->setCommonFilter(CommonFilter::Uint);
+            m_id->setMaxCharCount(9);
+            m_id->setScale(.8f);
+            m_id->setPosition({ 150.f, 72.f });
+            m_mainLayer->addChild(m_id);
+
             button(menu, "Jugar", 90.f, 28.f, [this, onDone] {
+                if (!this->readId()) return;
                 auto done = onDone;
                 rc::setActive(m_c);
                 this->onClose(nullptr);
                 done();
             }, "GJ_button_01.png", .7f);
             button(menu, "Guardar", 205.f, 28.f, [this] {
-                m_c.name = fmt::format("{} {}%", rc::levelName(m_c.level), m_c.target);
+                if (!this->readId()) return;
+                m_c.name = fmt::format("{} {}%", rc::title(m_c), m_c.target);
                 rc::addSaved(m_c);
                 Notification::create("Reto guardado", NotificationIcon::Success, 1.5f)->show();
             }, "GJ_button_02.png", .7f);
             this->refresh();
+            return true;
+        }
+
+        bool readId() {
+            auto text = m_id->getString();
+            m_c.online = 0;
+            if (text.empty()) return true;
+            auto id = utils::numFromString<int>(text);
+            if (id.isErr() || id.unwrap() < 128) {
+                alert("ID no valido", "Escribe el ID de un nivel online, o dejalo vacio.");
+                return false;
+            }
+            m_c.online = id.unwrap();
             return true;
         }
 
@@ -380,8 +412,8 @@ namespace {
         static void openOnline(std::function<void(rc::Challenge)> use) {
             std::vector<Row> rows;
             for (auto const& c : rc::onlineList()) {
-                auto title = c.name.empty() ? fmt::format("{} {}%", rc::levelName(c.level), c.target) : c.name;
-                auto sub = fmt::format("{} {}% - {}", rc::levelName(c.level), c.target, rc::rules(c));
+                auto title = c.name.empty() ? fmt::format("{} {}%", rc::title(c), c.target) : c.name;
+                auto sub = fmt::format("{}: {} {}% - {}", rc::diffName(c.diff), rc::title(c), c.target, rc::rules(c));
                 rows.push_back({ title, sub, "Elegir", [use, c] { use(c); } });
             }
             ListPopup::open("Retos online", rows, "Toca Recargar (necesitas internet)", "Recargar", [use] {
@@ -411,15 +443,15 @@ namespace {
                 label(m_card, "o prueba el reto Diario", 180.f, 130.f, 280.f, .45f);
                 return;
             }
-            auto title = c->name.empty() ? std::string(rc::levelName(c->level)) : c->name;
+            auto title = c->name.empty() ? rc::title(*c) : c->name;
             auto kind = c->kind == "daily" ? "DIARIO - " : "";
             label(m_card, title, 180.f, 178.f, 300.f, .7f, "goldFont.fnt");
-            label(m_card, fmt::format("{}{}  |  {}", kind, rc::diffName(c->diff), rc::levelName(c->level)),
+            label(m_card, fmt::format("{}{}  |  {}", kind, rc::diffName(c->diff), rc::title(*c)),
                 180.f, 158.f, 300.f, .4f);
             label(m_card, fmt::format("Llega al {}%", c->target), 180.f, 138.f, 300.f, .65f)
                 ->setColor({ 110, 255, 120 });
             label(m_card, rc::rules(*c), 180.f, 119.f, 300.f, .4f);
-            label(m_card, fmt::format("Tu record en este nivel: {}%", rc::best(c->level)),
+            label(m_card, fmt::format("Tu record en este nivel: {}%", rc::best(rc::recordKey(*c))),
                 180.f, 105.f, 300.f, .3f)->setColor({ 120, 220, 255 });
         }
 

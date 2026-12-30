@@ -1,62 +1,126 @@
 {
     "daily": {
         "2026-12-31": {
-            "level": 1,
+            "level": 8,
             "target": 100,
-            "attempts": 10,
+            "attempts": 40,
             "diff": 2
         },
         "2027-01-01": {
             "level": 22,
-            "target": 50,
-            "attempts": 27,
+            "target": 100,
+            "attempts": 60,
             "diff": 3
         }
     },
     "challenges": [
         {
-            "name": "Tres vidas",
-            "level": 1,
+            "name": "Calentamiento",
+            "diff": 0,
+            "target": 70,
+            "id": 6508283,
+            "levelName": "ReTraY"
+        },
+        {
+            "name": "Ritmo facil",
+            "diff": 0,
+            "target": 80,
+            "id": 4454123,
+            "levelName": "Sonar"
+        },
+        {
+            "name": "Paso al frente",
+            "diff": 2,
+            "target": 90,
+            "id": 1820303,
+            "levelName": "Far North",
+            "attempts": 40
+        },
+        {
+            "name": "Terminal",
+            "diff": 2,
             "target": 100,
-            "attempts": 3,
-            "diff": 1
+            "id": 1823479,
+            "levelName": "Terminal",
+            "attempts": 50
+        },
+        {
+            "name": "Primera pesadilla",
+            "diff": 3,
+            "target": 100,
+            "id": 13519,
+            "levelName": "The Nightmare",
+            "attempts": 60
+        },
+        {
+            "name": "Camino de rayos",
+            "diff": 3,
+            "target": 100,
+            "id": 55520,
+            "levelName": "The Lightning Road",
+            "attempts": 60
+        },
+        {
+            "name": "Problema serio",
+            "diff": 3,
+            "target": 100,
+            "id": 7116121,
+            "levelName": "Problematic",
+            "attempts": 80
+        },
+        {
+            "name": "Chaos: B",
+            "diff": 4,
+            "target": 100,
+            "id": 34085027,
+            "levelName": "B",
+            "attempts": 150
+        },
+        {
+            "name": "Chaos: Death Moon",
+            "diff": 4,
+            "target": 70,
+            "id": 8660411,
+            "levelName": "Death Moon",
+            "attempts": 100,
+            "nopause": true
+        },
+        {
+            "name": "Chaos: Nine Circles",
+            "diff": 4,
+            "target": 100,
+            "id": 4284013,
+            "levelName": "Nine Circles",
+            "attempts": 200
         },
         {
             "name": "Primer intento",
-            "level": 3,
-            "target": 60,
-            "attempts": 1,
-            "diff": 2
+            "diff": 2,
+            "target": 80,
+            "level": 7,
+            "attempts": 1
         },
         {
             "name": "Contrarreloj Jumper",
-            "level": 7,
+            "diff": 2,
             "target": 100,
-            "time": 300,
-            "diff": 2
-        },
-        {
-            "name": "Sin respirar",
-            "level": 12,
-            "target": 80,
-            "attempts": 30,
-            "nopause": true,
-            "diff": 3
+            "level": 7,
+            "time": 420
         },
         {
             "name": "Entrada a Clubstep",
+            "diff": 4,
+            "target": 60,
             "level": 14,
-            "target": 40,
-            "attempts": 40,
-            "diff": 3
+            "attempts": 40
         },
         {
-            "name": "Pesadilla",
+            "name": "Pesadilla oficial",
+            "diff": 4,
+            "target": 100,
             "level": 20,
-            "target": 25,
-            "attempts": 20,
-            "nopause": true,
-            "diff": 4
+            "attempts": 150,
+            "nopause": true
         }
     ]
 }
