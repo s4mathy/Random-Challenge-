@@ -20,7 +20,6 @@ namespace rc {
 
         web::WebRequest request;
         request.userAgent("random-challenge");
-        request.timeout(std::chrono::seconds(10));
         async::spawn(
             request.get(fmt::format("https://api.github.com/repos/{}/releases/latest", REPO)),
             [manual](web::WebResponse response) {
