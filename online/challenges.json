@@ -1,0 +1,14 @@
+{
+    "daily": {
+        "2026-12-31": { "level": 1, "target": 100, "attempts": 10, "diff": 2 },
+        "2027-01-01": { "level": 22, "target": 50, "attempts": 27, "diff": 3 }
+    },
+    "challenges": [
+        { "level": 1, "target": 100, "attempts": 3, "diff": 1 },
+        { "level": 3, "target": 60, "attempts": 1, "diff": 2 },
+        { "level": 7, "target": 100, "time": 300, "diff": 2 },
+        { "level": 12, "target": 80, "attempts": 30, "nopause": true, "diff": 3 },
+        { "level": 14, "target": 40, "attempts": 40, "diff": 3 },
+        { "level": 20, "target": 25, "attempts": 20, "nopause": true, "diff": 4 }
+    ]
+}

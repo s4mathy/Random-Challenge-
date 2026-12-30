@@ -1,0 +1,9 @@
+{
+    "geode": "6.2.0",
+    "gd": { "win": "2.2091", "android": "2.2091" },
+    "id": "s4mathy.random-challenge",
+    "name": "Random Challenge",
+    "version": "v1.0.0",
+    "developer": "s4mathy",
+    "description": "Desafios aleatorios y diarios. One game. Endless challenges."
+}

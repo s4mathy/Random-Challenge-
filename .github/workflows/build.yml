@@ -1,0 +1,45 @@
+name: Compilar mod
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["src/**", "mod.json", "CMakeLists.txt", ".github/workflows/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - { name: Windows, os: windows-latest }
+          - { name: Android32, os: ubuntu-latest, target: Android32 }
+          - { name: Android64, os: ubuntu-latest, target: Android64 }
+    name: ${{ matrix.config.name }}
+    runs-on: ${{ matrix.config.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: geode-sdk/build-geode-mod@main
+        with:
+          combine: true
+          target: ${{ matrix.config.target }}
+
+  release:
+    name: Publicar .geode
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: geode-sdk/build-geode-mod/combine@main
+        id: combine
+      - name: Crear release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=$(find "${{ steps.combine.outputs.build-output }}" -name '*.geode' | head -1)
+          gh release create "build-${{ github.run_number }}" "$file" \
+            --repo "${{ github.repository }}" \
+            --title "Random Challenge (build ${{ github.run_number }})" \
+            --notes "Para Geometry Dash 2.2091 en Windows y Android con Geode 6.2.0 o superior."
